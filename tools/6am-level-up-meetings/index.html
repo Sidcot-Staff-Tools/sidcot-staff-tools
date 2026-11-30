@@ -831,6 +831,7 @@
       <label class="field"><span>Teams: who gets the message</span><input type="text" id="setTeams" placeholder="dink@school.org.uk, head.sixthform@school.org.uk"><span class="help">School email addresses, separated by commas.</span></label>
       <label class="field"><span>Email sign-off: your name</span><input type="text" id="setName" placeholder="Leave blank to use the tutor name on the meeting"></label>
       <label class="field"><span>Email sign-off: your role</span><input type="text" id="setRole" placeholder="Sixth Form Tutor"></label>
+      <label class="field"><span>Your school email</span><input type="text" inputmode="email" id="setEmail" placeholder="you@school.org.uk" autocomplete="off" spellcheck="false"><span class="help">When an email home goes to more than one parent or carer, their addresses go in Bcc and the email is addressed to you, so families can’t see each other’s addresses.</span></label>
       <label class="field"><span>School name</span><input type="text" id="setSchool" placeholder="Optional"></label>
     </div>
     <div class="sheet-foot" style="justify-content:flex-end">
@@ -928,7 +929,7 @@
         <p>The share panel writes both messages as you type. Nothing is sent until you press Send yourself. Staff-only notes are never included.</p>
         <ul>
           <li><strong>Open in Teams</strong> starts a chat with the pastoral leads, with the message typed. <strong>Copy message</strong> lets you paste it anywhere.</li>
-          <li><strong>Open in email</strong> starts an email to the parent/carer. If the student has an email saved, <strong>Copy in the student</strong> adds them to the email as a copy (Cc); untick it to leave them out. Tick <strong>Include notes</strong> only if they’re suitable for home. If a student has more than one parent or carer, put all their email addresses in student details, separated by commas, and the email goes to all of them. Check the addresses before sending.</li>
+          <li><strong>Open in email</strong> starts an email to the parent/carer. If the student has an email saved, <strong>Copy in the student</strong> adds them to the email as a copy (Cc); untick it to leave them out. Tick <strong>Include notes</strong> only if they’re suitable for home. If a student has more than one parent or carer, put all their email addresses in student details, separated by commas, and the email goes to all of them. When there’s more than one, their addresses go in <strong>Bcc</strong>, so separated parents never see each other’s address; the email is addressed to you if your email is in <strong>Sharing settings</strong>. Check the addresses before sending.</li>
         </ul>
       </section>
       <section id="h-next"><h3>The next meeting</h3>
@@ -1042,17 +1043,17 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
 
   // ---------- Settings ----------
   function loadSettings() {
-    const d = { teams: '', name: '', role: 'Sixth Form Tutor', school: '' };
+    const d = { teams: '', name: '', role: 'Sixth Form Tutor', school: '', email: '' };
     try { return Object.assign(d, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { return d; }
   }
   let settings = loadSettings();
   function openSettings() {
     $('setTeams').value = settings.teams; $('setName').value = settings.name;
-    $('setRole').value = settings.role; $('setSchool').value = settings.school;
+    $('setRole').value = settings.role; $('setSchool').value = settings.school; $('setEmail').value = settings.email || '';
     $('settings').hidden = false; $('setTeams').focus();
   }
   function saveSettings() {
-    settings = { teams: $('setTeams').value.trim(), name: $('setName').value.trim(), role: $('setRole').value.trim(), school: $('setSchool').value.trim() };
+    settings = { teams: $('setTeams').value.trim(), name: $('setName').value.trim(), role: $('setRole').value.trim(), school: $('setSchool').value.trim(), email: $('setEmail').value.trim() };
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { showToast('Settings will last until this page is closed.'); }
     $('settings').hidden = true;
     if (data && currentSid) renderShare();
@@ -1466,6 +1467,15 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     if (settings.school) lines.push(settings.school);
     return lines.join('\n');
   }
+  // More than one parent/carer: put them all in Bcc so separated families never see each other's addresses.
+  function recipients(d) {
+    const cc = $('emailCc').checked && d.studentEmail ? d.studentEmail : '';
+    if (d.parentEmails.length > 1) {
+      const me = parseEmails(settings.email)[0] || '';
+      return { to: me ? [me] : [], cc, bcc: d.parentEmails };
+    }
+    return { to: d.parentEmails, cc, bcc: [] };
+  }
   const emailSubject = (d) => `${d.first}: ${d.m.type} targets, ${humanDate(d.m.date)}`;
   function renderShare() {
     if (!stu() || !current) return;
@@ -1479,10 +1489,19 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     $('teamsWarn').textContent = hasTargets ? 'A target still has words in [brackets] to fill in.' : 'Add at least one target to share.';
     $('copyTeams').disabled = !hasTargets;
     $('openTeams').disabled = !hasTargets || !rec.length;
-    const cc = $('emailCc').checked && d.studentEmail ? d.studentEmail : '';
+    const r = recipients(d);
+    const cc = r.cc;
     $('ccWrap').hidden = !d.studentEmail;
     const bad = [...d.parentEmails, ...(cc ? [cc] : [])].filter((x) => !EMAIL_RE.test(x));
-    $('emailTo').innerHTML = d.parentEmails.length ? `To: <b>${esc(d.parentEmails.join(', '))}</b>${cc ? `<br>Cc: <b>${esc(cc)}</b> (student)` : ''}<br>Subject: ${esc(emailSubject(d))}${bad.length ? `<br><span class="warn-line">Check ${bad.length === 1 ? 'this address' : 'these addresses'}: ${esc(bad.join(', '))}</span>` : ''}` : `${cc ? `Cc: <b>${esc(cc)}</b> (student)<br>` : ''}Subject: ${esc(emailSubject(d))}<br>No parent/carer email saved. <button type="button" class="link-btn" data-action="student">Add it in student details</button>`;
+    const lines = [];
+    if (r.to.length) lines.push(`To: <b>${esc(r.to.join(', '))}</b>${r.bcc.length ? ' (you)' : ''}`);
+    if (r.cc) lines.push(`Cc: <b>${esc(r.cc)}</b> (student)`);
+    if (r.bcc.length) lines.push(`Bcc: <b>${esc(r.bcc.join(', '))}</b>`);
+    lines.push(`Subject: ${esc(emailSubject(d))}`);
+    if (r.bcc.length) lines.push(`<span class="help">Parents and carers are in Bcc, so they can’t see each other’s email addresses.${r.to.length ? '' : ' Add your email in <button type="button" class="link-btn" data-action="settings">sharing settings</button> to have it addressed to you.'}</span>`);
+    if (!d.parentEmails.length) lines.push('No parent/carer email saved. <button type="button" class="link-btn" data-action="student">Add it in student details</button>');
+    if (bad.length) lines.push(`<span class="warn-line">Check ${bad.length === 1 ? 'this address' : 'these addresses'}: ${esc(bad.join(', '))}</span>`);
+    $('emailTo').innerHTML = lines.join('<br>');
     $('emailMsg').textContent = hasTargets ? emailText(d, $('emailNotes').checked) : '';
     $('emailWarn').hidden = hasTargets && !unfilled;
     $('emailWarn').textContent = hasTargets ? 'A target still has words in [brackets] to fill in.' : 'Add at least one target to write the email.';
@@ -1515,7 +1534,12 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   function openEmail() {
     const d = shareData();
     const body = emailText(d, $('emailNotes').checked).replace(/\n/g, '\r\n');
-    const a = Object.assign(document.createElement('a'), { href: `mailto:${d.parentEmails.map(encodeURIComponent).join(',')}?${$('emailCc').checked && d.studentEmail ? `cc=${encodeURIComponent(d.studentEmail)}&` : ''}subject=${encodeURIComponent(emailSubject(d))}&body=${encodeURIComponent(body)}` });
+    const r = recipients(d);
+    const q = [];
+    if (r.cc) q.push(`cc=${encodeURIComponent(r.cc)}`);
+    if (r.bcc.length) q.push(`bcc=${r.bcc.map(encodeURIComponent).join(',')}`);
+    q.push(`subject=${encodeURIComponent(emailSubject(d))}`, `body=${encodeURIComponent(body)}`);
+    const a = Object.assign(document.createElement('a'), { href: `mailto:${r.to.map(encodeURIComponent).join(',')}?${q.join('&')}` });
     document.body.appendChild(a); a.click(); a.remove();
     showToast('Your email app opens with the message ready. Check it, then send.');
   }
