@@ -577,7 +577,7 @@
                   <div class="grid2">
                     <label class="field"><span>Student name</span><input type="text" id="studentName"></label>
                     <div class="field" style="justify-content:flex-end"><label class="lu-flag"><input type="checkbox" id="levelUpFlag"> Level Up student</label></div>
-                    <label class="field"><span>Parent/carer name <span class="help" style="display:inline">for “Dear…”</span></span><input type="text" id="parentName" placeholder="For example, Mrs Okafor or Mr and Mrs Okafor"></label>
+                    <label class="field"><span>Parent/carer name <span class="help" style="display:inline">for “Dear…” when there’s one email</span></span><input type="text" id="parentName" placeholder="For example, Mrs Okafor or Mr and Mrs Okafor"></label>
                     <label class="field"><span>Parent/carer emails <span class="help" style="display:inline">separate more than one with commas</span></span><input type="text" inputmode="email" id="parentEmail" placeholder="name@example.com, name2@example.com" autocomplete="off" spellcheck="false"></label>
                   </div>
                   <label class="field"><span>Student email</span><input type="text" inputmode="email" id="studentEmail" placeholder="student@school.org.uk" autocomplete="off" spellcheck="false"></label>
@@ -964,7 +964,7 @@
           <tr><td>The overview doesn’t show a recent meeting</td><td>The tutor may not have saved yet, or OneDrive is still syncing. Wait a minute and click <strong>Refresh</strong>.</td></tr>
           <tr><td>Open in Teams is greyed out</td><td>Add email addresses in <strong>Sharing settings</strong>, and write at least one target.</td></tr>
           <tr><td>The spreadsheet import finds the wrong number of students</td><td>Open <strong>Check the columns</strong> and make sure the student name, year and tutor columns are right. A student is counted once for each run of rows with the same name.</td></tr>
-          <tr><td>The “Dear…” line says Parent/Carer</td><td>The spreadsheet had no contact surnames, or more than three contacts. Type the name into <strong>Parent/carer name</strong> in student details.</td></tr>
+          <tr><td>The email starts “Dear Parents/Guardians”</td><td>That’s deliberate when the email goes to more than one parent or guardian: they’re in Bcc, so no one is named. With one email address, the <strong>Parent/carer name</strong> from student details is used, or “Parent/Guardian” if it’s blank.</td></tr>
           <tr><td>Open in email does nothing</td><td>Use <strong>Copy email</strong> and paste into Outlook.</td></tr>
         </tbody></table></div>
       </section>
@@ -1456,7 +1456,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     const { m } = d;
     const meetingName = m.type === '6AM' ? '6AM (sixth form academic monitoring) meeting' : 'Level Up meeting';
     const when = m.date === today() ? 'Today' : `On ${humanDate(m.date)}`;
-    const lines = [`Dear ${d.parentName || 'Parent/Carer'},`, '', `${when} I met with ${d.first} for their ${meetingName}. We agreed the following ${m.targets.length === 1 ? 'target' : 'targets'}${m.type === 'Level Up' ? ' for the coming week' : ''}:`, ''];
+    const lines = [`Dear ${greeting(d)},`, '', `${when} I met with ${d.first} for their ${meetingName}. We agreed the following ${m.targets.length === 1 ? 'target' : 'targets'}${m.type === 'Level Up' ? ' for the coming week' : ''}:`, ''];
     m.targets.forEach((t, i) => lines.push(`${i + 1}. ${t.text}`));
     const done = m.review.filter((r) => r.status === 'Achieved').length;
     if (m.review.some((r) => r.status)) lines.push('', `${d.first} achieved ${done} of the ${plural(m.review.length, 'target')} set at the previous meeting.`);
@@ -1476,6 +1476,8 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     }
     return { to: d.parentEmails, cc, bcc: [] };
   }
+  // Emails to several parents/guardians go out in Bcc, so the greeting never names them individually.
+  const greeting = (d) => (d.parentEmails.length > 1 ? 'Parents/Guardians' : (d.parentName || 'Parent/Guardian'));
   const emailSubject = (d) => `${d.first}: ${d.m.type} targets, ${humanDate(d.m.date)}`;
   function renderShare() {
     if (!stu() || !current) return;
@@ -2285,7 +2287,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     $('importNameWrap').hidden = importMode === 'update';
     if ($('importName').dataset.for !== g.key) { $('importName').value = g.name; $('importName').dataset.for = g.key; }
     $('importPreview').innerHTML = `<table class="table"><thead><tr><th></th><th>Student</th><th>Dear…</th><th>Parent/carer emails</th><th>Student email</th></tr></thead><tbody>${
-      g.students.map((s, i) => `<tr><td><input type="checkbox" data-inc="${i}" id="inc${i}" checked aria-label="Include ${esc(s.name)}"></td><td><label for="inc${i}"><strong>${esc(s.name)}</strong></label></td><td class="muted">${esc(s.parentName || 'Parent/Carer')}</td><td class="muted">${esc(s.parentEmail || '—')}</td><td class="muted">${esc(s.studentEmail || '—')}</td></tr>`).join('')}</tbody></table>`;
+      g.students.map((s, i) => `<tr><td><input type="checkbox" data-inc="${i}" id="inc${i}" checked aria-label="Include ${esc(s.name)}"></td><td><label for="inc${i}"><strong>${esc(s.name)}</strong></label></td><td class="muted">${esc(s.parentEmail.includes(',') ? 'Parents/Guardians' : (s.parentName || 'Parent/Guardian'))}</td><td class="muted">${esc(s.parentEmail || '—')}</td><td class="muted">${esc(s.studentEmail || '—')}</td></tr>`).join('')}</tbody></table>`;
     updateImportCount();
   }
   function includedStudents() {
