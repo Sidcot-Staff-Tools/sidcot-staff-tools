@@ -634,6 +634,7 @@
             <div class="share-body" id="sharePanelTeams" role="tabpanel" aria-labelledby="tabTeams">
               <div class="share-to" id="teamsTo"></div>
               <pre class="msg" id="teamsMsg"></pre>
+              <label class="check" id="teamsStudentWrap"><input type="checkbox" id="teamsStudent"> Add the student to the chat</label>
               <label class="check"><input type="checkbox" id="teamsNotes" checked> Include notes</label>
               <p class="warn-line" id="teamsWarn" hidden></p>
               <div class="share-actions">
@@ -828,7 +829,7 @@
   <div class="modal">
     <div class="group">
       <div><h2 id="settingsTitle">Sharing settings</h2><p class="help">Saved on this computer for every tutor group.</p></div>
-      <label class="field"><span>Teams: who gets the message</span><input type="text" id="setTeams" placeholder="dink@school.org.uk, head.sixthform@school.org.uk"><span class="help">School email addresses, separated by commas.</span></label>
+      <label class="field"><span>Pastoral leads to message on Teams</span><input type="text" id="setTeams" placeholder="pastoral.lead@school.org.uk, head.sixthform@school.org.uk"><span class="help">Staff only: the pastoral leads’ school email addresses, separated by commas. These are the same for every student, so don’t put a student’s email here. To include a student in a Teams chat, tick <strong>Add the student to the chat</strong> in the Teams message panel instead.</span></label>
       <label class="field"><span>Email sign-off: your name</span><input type="text" id="setName" placeholder="Leave blank to use the tutor name on the meeting"></label>
       <label class="field"><span>Email sign-off: your role</span><input type="text" id="setRole" placeholder="Sixth Form Tutor"></label>
       <label class="field"><span>Your school email</span><input type="text" inputmode="email" id="setEmail" placeholder="you@school.org.uk" autocomplete="off" spellcheck="false"><span class="help">When an email home goes to more than one parent or carer, their addresses go in Bcc and the email is addressed to you, so families can’t see each other’s addresses.</span></label>
@@ -888,7 +889,7 @@
         <ol>
           <li><strong>Use Chrome or Edge.</strong> Open the tool file by double-clicking it.</li>
           <li><strong>Add the sixth form SharePoint folder to your computer.</strong> Open the folder in SharePoint or Teams, click <strong>Add shortcut to My files</strong>, and it appears under OneDrive in File Explorer. Tutor group files are saved there.</li>
-          <li><strong>Set up sharing once per computer.</strong> Click <button type="button" class="help-link" data-action="settings">Sharing settings</button> and add the pastoral leads’ email addresses for Teams, plus your name and role for signing emails home.</li>
+          <li><strong>Set up sharing once per computer.</strong> Click <button type="button" class="help-link" data-action="settings">Sharing settings</button> and add the pastoral leads’ email addresses under <strong>Pastoral leads to message on Teams</strong> (staff only, never students), plus your name and role for signing emails home.</li>
         </ol>
       </section>
       <section id="h-group"><h3>Setting up your tutor group</h3>
@@ -928,7 +929,7 @@
       <section id="h-share"><h3>Sharing on Teams and by email home</h3>
         <p>The share panel writes both messages as you type. Nothing is sent until you press Send yourself. Staff-only notes are never included.</p>
         <ul>
-          <li><strong>Open in Teams</strong> starts a chat with the pastoral leads, with the message typed. <strong>Copy message</strong> lets you paste it anywhere.</li>
+          <li><strong>Open in Teams</strong> starts a chat with the pastoral leads, with the message typed. To include the student too, tick <strong>Add the student to the chat</strong>; this uses the student email from their details and is only for that message. <strong>Copy message</strong> lets you paste it anywhere.</li>
           <li><strong>Open in email</strong> starts an email to the parent/carer. If the student has an email saved, <strong>Copy in the student</strong> adds them to the email as a copy (Cc); untick it to leave them out. Tick <strong>Include notes</strong> only if they’re suitable for home. If a student has more than one parent or carer, put all their email addresses in student details, separated by commas, and the email goes to all of them. When there’s more than one, their addresses go in <strong>Bcc</strong>, so separated parents never see each other’s address; the email is addressed to you if your email is in <strong>Sharing settings</strong>. Check the addresses before sending.</li>
         </ul>
       </section>
@@ -1277,6 +1278,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     $('parentEmail').value = s.parentEmail || '';
     $('studentEmail').value = s.studentEmail || '';
     renderContacts(s);
+    $('teamsStudent').checked = false;
     $('leftBtn').textContent = s.left ? 'Return to the group' : 'Mark as left the group';
     renderReview(m.review || []);
     slots().forEach((el, i) => {
@@ -1485,12 +1487,20 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
     const hasTargets = d.m.targets.length > 0;
     const unfilled = d.m.targets.some((t) => /\[[^\]]+\]/.test(t.text));
     const rec = teamsRecipients();
-    $('teamsTo').innerHTML = rec.length ? `To: <b>${esc(rec.join(', '))}</b>` : 'No Teams recipients yet. <button type="button" class="link-btn" data-action="settings">Add them in sharing settings</button>';
+    const stuOn = $('teamsStudent').checked && d.studentEmail;
+    $('teamsStudentWrap').hidden = false;
+    $('teamsStudent').disabled = !d.studentEmail;
+    $('teamsStudentWrap').title = d.studentEmail ? '' : 'Add the student’s email in student details first';
+    const tl = [];
+    tl.push(rec.length ? `Pastoral leads: <b>${esc(rec.join(', '))}</b> <button type="button" class="link-btn" data-action="settings">Change</button>` : 'No pastoral leads set yet. <button type="button" class="link-btn" data-action="settings">Add them in sharing settings</button>');
+    if (stuOn) tl.push(`Student: <b>${esc(d.studentEmail)}</b> <span class="help">(${esc(d.first)} will see this message)</span>`);
+    else if (!d.studentEmail) tl.push('<span class="help">To add the student to the chat, save their email in <button type="button" class="link-btn" data-action="student">student details</button>.</span>');
+    $('teamsTo').innerHTML = tl.join('<br>');
     $('teamsMsg').textContent = teamsText(d, $('teamsNotes').checked);
     $('teamsWarn').hidden = hasTargets && !unfilled;
     $('teamsWarn').textContent = hasTargets ? 'A target still has words in [brackets] to fill in.' : 'Add at least one target to share.';
     $('copyTeams').disabled = !hasTargets;
-    $('openTeams').disabled = !hasTargets || !rec.length;
+    $('openTeams').disabled = !hasTargets || !(rec.length || stuOn);
     const r = recipients(d);
     const cc = r.cc;
     $('ccWrap').hidden = !d.studentEmail;
@@ -1527,7 +1537,8 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   }
   function openTeams() {
     const d = shareData();
-    const users = teamsRecipients();
+    const users = [...teamsRecipients()];
+    if ($('teamsStudent').checked && d.studentEmail && !users.includes(d.studentEmail)) users.push(d.studentEmail);
     const params = new URLSearchParams({ users: users.join(','), message: teamsText(d, $('teamsNotes').checked) });
     if (users.length > 1) params.set('topicName', `${d.m.type}: ${d.name}`);
     window.open(`https://teams.microsoft.com/l/chat/0/0?${params.toString().replace(/\+/g, '%20')}`, '_blank', 'noopener');
@@ -2415,6 +2426,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   form.addEventListener('input', changed);
   form.addEventListener('change', changed);
   $('teamsNotes').addEventListener('change', renderShare);
+  $('teamsStudent').addEventListener('change', renderShare);
   $('emailNotes').addEventListener('change', renderShare);
   $('emailCc').addEventListener('change', renderShare);
   $('rosterSearch').addEventListener('input', renderRoster);
